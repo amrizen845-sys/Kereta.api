@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Masinis 3D</title>
+<meta name="claude:search" content="Game kereta api 3D. Pemain mengatur gas dan rem lokomotif di lintasan melingkar, berhenti di stasiun untuk mendapat poin, dan menjaga batas kecepatan.">
+<style>
+:root{color-scheme:light dark;--p:#fff8e8;--t:#17324d;--a:#e8720c}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--p:#17324d;--t:#fff8e8}}
+:root[data-theme=dark]{--p:#17324d;--t:#fff8e8}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ee;color:var(--t);font-family:system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0}
+.b{position:fixed;left:10px;right:10px;background:var(--p);border:2px solid var(--t);border-radius:12px;padding:10px;max-width:460px;margin:auto}
+#h{top:calc(10px + env(safe-area-inset-top,0px))}
+#c{bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}
+button{flex:1;font:700 16px system-ui;padding:16px 4px;border-radius:10px;border:2px solid var(--t);background:var(--p);color:var(--t)}
+#g{background:var(--a);color:#000}
+#v{font-size:30px;font-weight:800}
+</style></head><body>
+<div class="b" id="h"><span id="v">0</span> km/j, batas <b id="l">80</b><br><span id="i"></span><br>Skor <b id="s">0</b>, penumpang naik <b id="p">0</b></div>
+<div class="b" id="c"><button id="g">Gas</button><button id="r">Rem</button><button id="k">Kamera</button><button id="t">Klakson</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),T=THREE;
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.outputEncoding=T.sRGBEncoding;
+const S=new T.Scene();S.background=new T.Color(0x9fd3ee);S.fog=new T.Fog(0x9fd3ee,80,300);
+const C=new T.PerspectiveCamera(60,1,.1,600);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.add(new T.HemisphereLight(0xcfe6ff,0x4a5a30,.6));
+const sun=new T.DirectionalLight(0xffe2b0,1.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:200});sun.shadow.bias=-.001;S.add(sun,sun.target);
+const M=(c,r=.8,m=0)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:r,metalness:m});
+function mesh(geo,mat,x,y,z,p=S){const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+for(let i=0;i<26;i++){const a=i/26*Math.PI*2,h=35+Math.random()*45;mesh(new T.ConeGeometry(55,h,9),M(0x567a6e,1),Math.cos(a)*240,h/2-2,Math.sin(a)*240).castShadow=false}
+function box(w,h,d,c,x,y,z,p=S){return mesh(new T.BoxGeometry(w,h,d),M(c),x,y,z,p)}
+box(600,1,600,0x6faa4a,0,-.6,0);
+const P=new T.CatmullRomCurve3([[0,-80],[70,-70],[100,0],[60,50],[80,100],[0,110],[-80,80],[-60,10],[-100,-50]].map(a=>new T.Vector3(a[0],0,a[1])),true);
+const L=P.getLength();
+const at=d=>P.getPointAt(((d/L)%1+1)%1),dir=d=>P.getTangentAt(((d/L)%1+1)%1);
+for(let d=0;d<L;d+=1.6){const g=new T.Group();g.position.copy(at(d));g.lookAt(at(d).add(dir(d)));box(4.2,.15,1.7,0x8d857a,0,-.08,0,g);box(3,.2,.6,0x4f3826,0,0,0,g);box(.18,.2,1.7,0x555a60,-.9,.2,0,g);box(.18,.2,1.7,0x555a60,.9,.2,0,g);S.add(g)}
+for(let i=0;i<260;i++){const x=Math.random()*320-160,z=Math.random()*320-160;let ok=true;for(let d=0;d<L;d+=6){const q=at(d);if((q.x-x)**2+(q.z-z)**2<100){ok=false;break}}
+if(!ok||(Math.abs(x)<45&&z>-55&&z<80))continue;box(.6,2,.6,0x6b4a2f,x,1,z);for(let k=0;k<3;k++)mesh(new T.ConeGeometry(2.2-k*.5,2.6,9),M(0x2f6b3a,1),x,3+k*1.3,z)}
+const spots=[];for(let x=-40;x<=40;x+=9)for(let z=-50,k=0;z<=75;z+=9,k++){const px=x+(k%2)*4.5;let ok=true;for(let d=0;d<L;d+=4){const q=at(d);if((q.x-px)**2+(q.z-z)**2<90){ok=false;break}}if(ok)spots.push([px,z])}
+function inst(geo,c,n){const o=new T.InstancedMesh(geo,M(c,1),spots.length*n);o.castShadow=o.receiveShadow=true;S.add(o);return o}
+const trunk=inst(new T.CylinderGeometry(.4,.6,4,8),0x6e5134,1),leaf=inst(new T.SphereGeometry(1,8,5).scale(.45,.1,2.3).translate(0,0,2.1),0x3f7a24,10),fruit=inst(new T.SphereGeometry(.4,7,6),0xc2410c,3),o=new T.Object3D();o.rotation.order='YXZ';
+function put(m,i,x,y,z,ry=0,rx=0){o.position.set(x,y,z);o.rotation.set(rx,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)}
+spots.forEach(([x,z],i)=>{put(trunk,i,x,2,z);for(let j=0;j<10;j++)put(leaf,i*10+j,x,4.2,z,j*.628+i,j%2?.25:-.35);for(let j=0;j<3;j++)put(fruit,i*3+j,x+Math.cos(j*2.1)*.5,3.7,z+Math.sin(j*2.1)*.5)});
+const names=['Gambir (Jakarta)','Cirebon','Semarang Tawang','Surabaya Pasarturi','Ketapang (Banyuwangi)','Denpasar (Bali)'],st=names.map((n,i)=>{const d=L*(i+.6)/6,g=new T.Group();g.position.copy(at(d));g.lookAt(at(d).add(dir(d)));
+box(4,.8,22,0xbfb8a8,4,.4,0,g);box(3,3,10,0xf2e2c0,6,2.3,0,g);box(5,.5,14,0xb8432f,5,4.2,0,g);box(.3,5,.3,0xffd21f,2.2,2.5,0,g);box(1.4,.8,.2,0xffd21f,2.2,5,0,g);const org=Array.from({length:8},(_,j)=>{const p=new T.Group();mesh(new T.CylinderGeometry(.22,.32,1,8),M([0xd6336c,0x1c7ed6,0x2b8a3e,0xf08c00][j%4]),0,.6,0,p);mesh(new T.SphereGeometry(.25,10,8),M(0xc68642),0,1.35,0,p);p.position.set(3+j%2*.6,.8,j*1.3-5);g.add(p);return p});S.add(g);return{n,d,org}});
+let naik=0;
+const wheels=[];
+function car(loco){const g=new T.Group(),body=M(loco?0xf2f2ee:0xd9dde2,.35,.4);mesh(new T.BoxGeometry(2.3,2.1,6),body,0,2.05,0,g);
+box(2.34,.3,6.02,0xe8720c,0,1.7,0,g);box(2.34,.18,6.02,0x17324d,0,1.4,0,g);
+mesh(new T.CylinderGeometry(1.15,1.15,6,20,1,false,-Math.PI/2,Math.PI).rotateX(-Math.PI/2),M(0x6d737b,.4,.6),0,3.1,0,g).scale.y=.45;
+const glass=M(0x14222e,.05,.9);
+if(loco){mesh(new T.BoxGeometry(2.36,.75,1.2),glass,0,2.6,2.2,g);mesh(new T.BoxGeometry(1.9,.75,.06),glass,0,2.6,3.01,g);for(const x of[-.7,.7])mesh(new T.SphereGeometry(.16),new T.MeshBasicMaterial({color:0xfff3b0}),x,1.45,3.02,g)}
+else for(let z=-2.2;z<=2.2;z+=1.1)mesh(new T.BoxGeometry(2.36,.75,.75),glass,0,2.5,z,g);
+box(1.8,.45,5.6,0x222428,0,.85,0,g);
+const wg=new T.CylinderGeometry(.48,.48,.2,18).rotateZ(Math.PI/2),wm=M(0x33363a,.3,.9);
+for(const z of[-2.3,-1.3,1.3,2.3])for(const x of[-.9,.9]){const w=mesh(wg,wm,x,.78,z,g);mesh(new T.BoxGeometry(.22,.12,.7),M(0x999999,.4,.8),0,0,0,w);wheels.push(w)}
+S.add(g);return g}
+const cars=[car(true),car(),car(),car()];
+function lintasan(s){const g=new T.Group();g.position.copy(at(s));g.lookAt(at(s).add(dir(s)));S.add(g);return g}
+const jalan=L*.38,padang=L*.7,gj=lintasan(jalan),gs=lintasan(padang);box(52,.1,6,0x44474c,0,.02,0,gj);
+for(let x=-24;x<=24;x+=4)if(x)box(1.6,.02,.2,0xffffff,x,.09,0,gj);
+const mobil=[0xc0392b,0x2563a8,0xf1c40f].map((c,i)=>{const g=new T.Group(),a=i%2?-1:1;box(3.4,.9,1.8,c,0,.95,0,g);box(1.8,.8,1.7,0x9cc3d5,-.3*a,1.8,0,g);for(const x of[-1.1,1.1])for(const z of[-.9,.9])box(.7,.7,.3,0x181818,x,.45,z,g);g.position.set(i*17-24,0,a*1.5);g.userData.a=a;gj.add(g);return g});
+const sapi=[0,1,2].map(i=>{const g=new T.Group();box(2,1.1,.9,0xf3efe6,0,1.4,0,g);box(.7,.5,.92,0x2b211c,-.3,1.7,0,g);box(.8,.7,.7,i%2?0x2b211c:0x8a5a3b,1.3,1.9,0,g);box(.3,.3,.75,0xe8a9a0,1.75,1.75,0,g);for(const x of[-.7,.7])for(const z of[-.3,.3])box(.25,.9,.25,0xf3efe6,x,.45,z,g);g.position.set(i*9-14,0,i*2.4-2.4);g.userData.a=1;gs.add(g);return g});
+let honk=-9999;
+let d=0,v=0,score=0,gas=0,brk=0,cam=0,next=0,wait=0,msg='',msgT=0,last=performance.now();
+function hold(id,f){const e=$(id);e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);f(1)};e.onpointerup=e.onpointercancel=()=>f(0)}
+hold('g',x=>gas=x);hold('r',x=>brk=x);$('k').onclick=()=>cam=(cam+1)%3;
+let ac;$('t').onclick=()=>{honk=performance.now();ac=ac||new AudioContext();ac.resume();for(const f of[311,370]){const o=ac.createOscillator(),n=ac.createGain(),t=ac.currentTime;o.type='sawtooth';o.frequency.value=f;n.gain.setValueAtTime(.08,t);n.gain.exponentialRampToValueAtTime(.001,t+1.4);o.connect(n).connect(ac.destination);o.start(t);o.stop(t+1.4)}};
+const puffs=Array.from({length:24},(_,i)=>{const p=mesh(new T.SphereGeometry(.5,8,6),new T.MeshLambertMaterial({color:0xdddddd,transparent:true}),0,-9,0);p.castShadow=false;p.age=i/12;return p});
+const key=(e,x)=>{if(e.key==='ArrowUp')gas=x;if(e.key==='ArrowDown')brk=x};
+onkeydown=e=>key(e,1);onkeyup=e=>key(e,0);
+function say(t){msg=t;msgT=4}
+function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;
+v=Math.max(0,Math.min(33,v+(gas*5-brk*9-.4-v*.02)*dt));d+=v*dt;
+const limit=dir(d).angleTo(dir(d+35))>.55?50:80,kmh=Math.round(v*3.6);
+if(kmh>limit+3){score=Math.max(0,score-10*dt);say('Terlalu cepat! Rem!')}
+const s=st[next%6],gap=s.d+Math.floor(next/6)*L-d;
+if(v<.1&&Math.abs(gap)<10){wait+=dt;say('Penumpang sedang naik…');s.org.forEach((p,j)=>{if(p.visible&&wait>j*.25){p.position.x-=dt*1.6;p.position.y=.8+Math.abs(Math.sin(wait*9+j))*.12;if(p.position.x<1.4){p.visible=false;naik++}}});if(s.org.every(p=>!p.visible)){st[(next+5)%6].org.forEach((p,j)=>{p.visible=true;p.position.set(3+j%2*.6,.8,j*1.3-5)});const p=Math.round(100-Math.abs(gap)*6);score+=p;say(next%6==5?'Selamat, tiba di Bali! +'+p+' poin':'Berangkat! +'+p+' poin');next++;wait=0}}
+else{wait=0;if(gap<-12){say('Stasiun '+s.n+' terlewat');next++}}
+msgT-=dt;
+const depan=s=>((s-d)%L+L)%L;
+function halang(o,s){if(Math.abs(o.position.x)<2.5&&depan(s)<6){if(v>1){score=Math.max(0,score-20);say('Awas! Ada yang di rel. -20')}v=0}}
+mobil.forEach(m=>{const a=m.userData.a,x=m.position.x,tunggu=depan(jalan)<45&&x*a<-4&&x*a>-8;if(!tunggu)m.position.x+=a*7*dt;if(m.position.x*a>26)m.position.x=-26*a;halang(m,jalan)});
+sapi.forEach(c=>{const a=c.userData.a;c.position.x+=a*(now-honk<2500?5:1.2)*dt;if(c.position.x*a>15){c.userData.a=-a;c.rotation.y=a>0?Math.PI:0}halang(c,padang)});
+cars.forEach((c,i)=>{const x=d-i*6.6;c.position.copy(at(x));c.lookAt(at(x).add(dir(x)))});
+const h=at(d),f=dir(d),side=new T.Vector3(f.z,0,-f.x);
+sun.position.set(h.x+40,60,h.z+20);sun.target.position.copy(h);
+wheels.forEach(w=>w.rotation.x+=v*dt/.48);
+puffs.forEach(p=>{p.age+=dt;if(p.age>2){p.age=0;p.position.copy(at(d+1)).setY(3.8)}p.position.y+=dt*2;p.scale.setScalar(.4+p.age);p.material.opacity=p.position.y<0?0:.5*(1-p.age/2)});
+if(cam===0){C.position.copy(at(d-30)).add(new T.Vector3(0,12,0));C.lookAt(at(d+6))}
+else if(cam===1){C.position.copy(h).addScaledVector(f,3.3).setY(3.2);C.lookAt(at(d+25).setY(2))}
+else{C.position.copy(h).addScaledVector(side,-28).setY(14);C.lookAt(at(d-8))}
+$('v').textContent=kmh;$('l').textContent=limit;$('s').textContent=Math.round(score);$('p').textContent=naik;
+$('i').textContent=msgT>0?msg:'Menuju '+st[next%6].n+' ('+(next%6+1)+'/6): '+Math.max(0,Math.round(st[next%6].d+Math.floor(next/6)*L-d))+' m';
+R.render(S,C);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
